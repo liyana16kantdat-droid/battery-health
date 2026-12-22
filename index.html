@@ -36,7 +36,7 @@
       </div>
       <div>
         <label for="percent">Battery %</label>
-        <input id="percent" type="number" min="0" max="100" placeholder="79" />
+        <input id="percent" type="number" min="0" max="100" placeholder="76" />
       </div>
       <div>
         <label for="temp">Temperature (°C)</label>
@@ -88,11 +88,19 @@
       } catch (e) {}
     }
 
+    function getPercentValue() {
+      const raw = document.getElementById("percent").value.trim();
+      if (raw === "") return null;
+      const p = Number(raw);
+      if (Number.isNaN(p) || p < 0 || p > 100) return null;
+      return p;
+    }
+
     function checkAndBeep() {
-      const p = Number(document.getElementById("percent").value);
+      const p = getPercentValue();
       const status = document.getElementById("status");
-      if (Number.isNaN(p)) {
-        status.textContent = "කරුණාකර Battery % ඇතුළත් කරන්න.";
+      if (p === null) {
+        status.textContent = "කරුණාකර 0–100 අතර Battery % ඇතුළත් කරන්න.";
         return;
       }
       if (p <= 20) {
@@ -129,18 +137,22 @@
     }
 
     function saveEntry() {
+      const p = getPercentValue();
+      if (p === null) {
+        document.getElementById("status").textContent = "කරුණාකර 0–100 අතර Battery % ඇතුළත් කරන්න.";
+        return;
+      }
+
+      const tempRaw = document.getElementById("temp").value.trim();
+      const voltRaw = document.getElementById("voltage").value.trim();
+
       const entry = {
         date: new Date().toLocaleString(),
         phone: document.getElementById("phone").value,
-        percent: Number(document.getElementById("percent").value),
-        temp: Number(document.getElementById("temp").value),
-        voltage: Number(document.getElementById("voltage").value)
+        percent: p,
+        temp: tempRaw === "" ? 0 : Number(tempRaw),
+        voltage: voltRaw === "" ? 0 : Number(voltRaw)
       };
-
-      if (Number.isNaN(entry.percent)) {
-        document.getElementById("status").textContent = "කරුණාකර Battery % ඇතුළත් කරන්න.";
-        return;
-      }
 
       const logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
       logs.push(entry);
