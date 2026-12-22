@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Battery Health Log (Redmi Note 11 & 15)</title>
+  <title>Battery Health Log (Private)</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 16px; background: #f4f6f8; color: #1f2937; }
     .card { background: #fff; padding: 16px; border-radius: 10px; max-width: 720px; margin: 0 auto 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
@@ -13,6 +13,7 @@
     input, select, button { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
     button { background: #0f766e; color: #fff; font-weight: bold; cursor: pointer; border: none; margin-top: 10px; }
     button.secondary { background: #334155; }
+    button.warnbtn { background: #b45309; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
     th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
     th { background: #f1f5f9; }
@@ -23,9 +24,7 @@
 <body>
   <div class="card">
     <h1>Battery Health Log (Private)</h1>
-    <p>20% ට අඩු සහ 80% ට වැඩි Alarm සඳහා Phone App භාවිත කරන්න. මෙය Private Log/Backup සඳහා පමණි.</p>
-    <label for="gasUrl">Google Apps Script Web App URL (Optional - Sync)</label>
-    <input id="gasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+    <p>Background alarm සඳහා Phone App අවශ්‍යයි. මෙය open කර තියෙද්දී 20%/80% Sound Check + Log/Backup කරයි.</p>
 
     <div class="row">
       <div>
@@ -37,7 +36,7 @@
       </div>
       <div>
         <label for="percent">Battery %</label>
-        <input id="percent" type="number" min="0" max="100" placeholder="74" />
+        <input id="percent" type="number" min="0" max="100" placeholder="79" />
       </div>
       <div>
         <label for="temp">Temperature (°C)</label>
@@ -51,6 +50,7 @@
 
     <div class="row">
       <button onclick="saveEntry()">Save Log</button>
+      <button class="warnbtn" onclick="checkAndBeep()">Check 20%/80% Sound</button>
       <button class="secondary" onclick="exportJson()">Download JSON Backup</button>
     </div>
     <div id="status" style="margin-top:8px;font-size:13px;"></div>
@@ -75,11 +75,38 @@
 
   <script>
     const STORAGE_KEY = "private_battery_logs_v1";
-    const URL_KEY = "private_battery_gas_url_v1";
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        osc.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 600);
+      } catch (e) {}
+    }
+
+    function checkAndBeep() {
+      const p = Number(document.getElementById("percent").value);
+      const status = document.getElementById("status");
+      if (Number.isNaN(p)) {
+        status.textContent = "කරුණාකර Battery % ඇතුළත් කරන්න.";
+        return;
+      }
+      if (p <= 20) {
+        playBeep();
+        status.textContent = "ALERT: Battery 20% ට අඩුයි! Charge කරන්න.";
+      } else if (p >= 80) {
+        playBeep();
+        status.textContent = "ALERT: Battery 80% ට වැඩියි! Charger ගලවන්න.";
+      } else {
+        status.textContent = "Normal (" + p + "%). 20% ට අඩු හෝ 80% ට වැඩි නැහැ.";
+      }
+    }
 
     function loadLogs() {
-      const url = localStorage.getItem(URL_KEY) || "";
-      document.getElementById("gasUrl").value = url;
       const logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
       const tbody = document.getElementById("tbody");
       tbody.innerHTML = "";
@@ -101,10 +128,7 @@
       });
     }
 
-    async function saveEntry() {
-      const gasUrl = document.getElementById("gasUrl").value.trim();
-      if (gasUrl) localStorage.setItem(URL_KEY, gasUrl);
-
+    function saveEntry() {
       const entry = {
         date: new Date().toLocaleString(),
         phone: document.getElementById("phone").value,
@@ -122,22 +146,7 @@
       logs.push(entry);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
       loadLogs();
-
-      let msg = "Local storage එකේ save වුණා.";
-      if (gasUrl) {
-        try {
-          await fetch(gasUrl, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(entry)
-          });
-          msg += " Google Apps Script වෙත යැව්වා.";
-        } catch (e) {
-          msg += " (Apps Script sync අසාර්ථකයි)";
-        }
-      }
-      document.getElementById("status").textContent = msg;
+      checkAndBeep();
     }
 
     function exportJson() {
